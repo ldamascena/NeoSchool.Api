@@ -1,0 +1,58 @@
+﻿version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: neoschool-api-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: neoschool-api
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - neoschool-api-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: neoschool-api-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__MongoDB=mongodb://admin:admin123@mongodb:27017/neoschool-api?authSource=admin
+      - Jwt__Key=your-super-secret-key-min-32-chars-long-for-production
+      - Jwt__Issuer=NeoSchoolApiIssuer
+      - Jwt__Audience=NeoSchoolApiAudience
+      - OpenTelemetry__Endpoint=http://jaeger:4317
+    depends_on:
+      - mongodb
+    networks:
+      - neoschool-api-network
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.51
+    container_name: neoschool-api-jaeger
+    restart: unless-stopped
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - neoschool-api-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  neoschool-api-network:
+    driver: bridge
